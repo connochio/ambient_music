@@ -19,8 +19,13 @@ BLOCKER_ENTITY_ID = "entity_id"
 BLOCKER_STATE = "state"
 BLOCKER_TEMPLATE = "template"
 
+# Device registry identifiers are (domain, identifier) pairs. Releases up to
+# v1.4.0-r.0 registered a one-part identifier, migrated in async_setup_entry.
+LEGACY_DEVICE_IDENTIFIER = (DOMAIN,)
+DEVICE_IDENTIFIER = (DOMAIN, DOMAIN)
+
 DEVICE_INFO = {
-    "identifiers": {(DOMAIN,)},
+    "identifiers": {DEVICE_IDENTIFIER},
     "name": "Ambient Music",
     "manufacturer": "Hillworks",
     "model": "Ambient Music"

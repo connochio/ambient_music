@@ -9,6 +9,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.service import async_extract_entity_ids
 from homeassistant.const import ATTR_ENTITY_ID
@@ -17,7 +18,12 @@ import logging
 
 _LOGGER = logging.getLogger(__name__)
 
-from .const import DOMAIN, CONF_MEDIA_PLAYERS
+from .const import (
+    DOMAIN,
+    CONF_MEDIA_PLAYERS,
+    DEVICE_IDENTIFIER,
+    LEGACY_DEVICE_IDENTIFIER,
+)
 from .fade_engine import fade_volume as _fade_volume_engine, volume_set as _volume_set_engine
 from .watchers import async_setup_watchers
 
@@ -108,8 +114,30 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """YAML setup stub — all configuration is via config entries."""
     return True
 
+def _migrate_device_identifier(hass: HomeAssistant) -> None:
+    """Move the device from the old one-part identifier to (DOMAIN, DOMAIN).
+
+    Updating the existing device keeps its id, name, area, labels and
+    entities, instead of leaving an orphan next to a new device.
+    """
+    dev_reg = dr.async_get(hass)
+    device = dev_reg.async_get_device(identifiers={LEGACY_DEVICE_IDENTIFIER})
+    if device is None:
+        return
+    if dev_reg.async_get_device(identifiers={DEVICE_IDENTIFIER}) is not None:
+        _LOGGER.warning(
+            "Both the old and the new Ambient Music device exist; "
+            "leaving the old device %s unchanged", device.id
+        )
+        return
+    new_identifiers = (device.identifiers - {LEGACY_DEVICE_IDENTIFIER}) | {DEVICE_IDENTIFIER}
+    dev_reg.async_update_device(device.id, new_identifiers=new_identifiers)
+    _LOGGER.info("Migrated Ambient Music device %s to identifier %s", device.id, DEVICE_IDENTIFIER)
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Ambient Music from a config entry — registers services, watchers, and platforms."""
+    _migrate_device_identifier(hass)
     service_debouncer = _ServiceDebouncer()
     task_manager = _OperationTaskManager()
     
